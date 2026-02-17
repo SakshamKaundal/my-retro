@@ -257,7 +257,7 @@ export default function RoomPage() {
       <main className="p-6 overflow-x-auto">
         <div className="flex gap-6 min-w-max">
           {COLUMNS.map((column) => (
-            <div key={column.id} className="w-80 flex-shrink-0">
+            <div key={column.id} className="w-80 shrink-0">
               <div className={`border-t-4 ${column.borderColor} bg-zinc-800/50 rounded-b-lg`}>
                 <h2 className={`text-center py-3 font-bold text-sm tracking-wider ${column.color}`}>
                   {column.title}
