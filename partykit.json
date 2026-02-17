@@ -1,0 +1,5 @@
+{
+  "name": "incubyte-retro",
+  "main": "party/server.ts",
+  "compatibilityDate": "2025-02-18"
+}
