@@ -11,6 +11,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "html2pdf.js": "^0.14.0",
     "nanoid": "^5.1.6",
     "next": "16.1.6",
     "partykit": "^0.0.115",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/html2pdf.js": "^0.10.0",
     "@types/nanoid": "^2.1.0",
     "@types/node": "^20",
     "@types/react": "^19",

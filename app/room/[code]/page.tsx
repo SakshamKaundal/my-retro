@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createSocket, type Card, type User } from "../../lib/party";
+import html2pdf from "html2pdf.js";
 
 type Column = {
   id: string;
@@ -28,6 +29,7 @@ function Header({
   onStartEditing,
   onCopyLink,
   onGoBack,
+  onDownloadPdf,
 }: {
   roomCode: string;
   users: User[];
@@ -39,6 +41,7 @@ function Header({
   onStartEditing: () => void;
   onCopyLink: () => void;
   onGoBack: () => void;
+  onDownloadPdf: () => void;
 }) {
   return (
     <header className="bg-zinc-800 border-b border-zinc-700 p-4">
@@ -52,6 +55,9 @@ function Header({
           <span className="text-zinc-300">{roomCode}</span>
           <button onClick={onCopyLink} className="text-zinc-500 hover:text-zinc-300 text-sm transition-colors">
             [COPY LINK]
+          </button>
+          <button onClick={onDownloadPdf} className="text-zinc-500 hover:text-zinc-300 text-sm transition-colors">
+            [DOWNLOAD PDF]
           </button>
         </div>
 
@@ -124,6 +130,8 @@ export default function RoomPage() {
   const [notification, setNotification] = useState<string | null>(null);
 
   const socketRef = useRef<ReturnType<typeof createSocket> | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const currentUserIdRef = useRef<string | null>(null);
   const initialized = useRef(false);
 
   const showNotification = useCallback((message: string) => {
@@ -144,6 +152,7 @@ export default function RoomPage() {
       switch (data.type) {
         case "welcome":
           setCurrentUser(data.user);
+          currentUserIdRef.current = data.user.id;
           setUserName(data.user.name);
           localStorage.setItem(`retro-user-${roomCode}`, data.user.name);
           break;
@@ -164,6 +173,9 @@ export default function RoomPage() {
 
         case "user-updated":
           setUsers((prev) => prev.map((u) => (u.id === data.user.id ? data.user : u)));
+          if (currentUserIdRef.current && data.user.id === currentUserIdRef.current) {
+            setCurrentUser(data.user);
+          }
           break;
 
         case "card-added":
@@ -237,6 +249,100 @@ export default function RoomPage() {
     showNotification("Room link copied!");
   };
 
+  const handleDownloadPdf = async () => {
+    const printContent = contentRef.current;
+    if (!printContent) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showNotification("Failed to open print window");
+      return;
+    }
+
+    const columnColors: Record<string, string> = {
+      'went-well': '#22c55e',
+      'to-improve': '#eab308',
+      'action-items': '#06b6d4',
+    };
+
+    const today = new Date().toLocaleDateString('en-US', { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Retro - ${today}</title>
+        <style>
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          body { 
+            font-family: monospace; 
+            background: #09090b; 
+            color: #fafafa; 
+            padding: 20px;
+          }
+          h1 { color: #22c55e; margin-bottom: 20px; }
+          .columns { display: flex; gap: 20px; }
+          .column { 
+            flex: 1; 
+            background: #18181b; 
+            border-radius: 8px; 
+            padding: 16px;
+          }
+          .column-header { 
+            font-weight: bold; 
+            padding: 12px; 
+            text-align: center;
+            border-top: 4px solid;
+            border-radius: 4px;
+            margin-bottom: 12px;
+          }
+          .card { 
+            background: #27272a; 
+            border: 1px solid #3f3f46; 
+            border-radius: 4px; 
+            padding: 12px; 
+            margin-bottom: 8px;
+          }
+          .card-content { white-space: pre-wrap; }
+          .card-author { font-size: 12px; margin-top: 8px; }
+        </style>
+      </head>
+      <body>
+        <h1>RETRO - ${today}</h1>
+        <div class="columns">
+          ${COLUMNS.map(col => `
+            <div class="column">
+              <div class="column-header" style="border-color: ${columnColors[col.id]}; color: ${columnColors[col.id]}">
+                ${col.title}
+              </div>
+              ${cards.filter(c => c.column === col.id).map(card => `
+                <div class="card">
+                  <div class="card-content">${card.content}</div>
+                  <div class="card-author" style="color: ${card.color}">${card.author}</div>
+                </div>
+              `).join('')}
+            </div>
+          `).join('')}
+        </div>
+        <script>
+          window.onload = () => {
+            window.print();
+            window.onafterprint = () => window.close();
+          };
+        </script>
+      </body>
+      </html>
+    `;
+
+    printWindow.document.write(html);
+    printWindow.document.close();
+  };
+
   return (
     <div className="min-h-screen bg-zinc-900 text-white font-mono">
       <Header
@@ -250,11 +356,12 @@ export default function RoomPage() {
         onStartEditing={() => setIsEditingName(true)}
         onCopyLink={copyRoomLink}
         onGoBack={() => router.push("/")}
+        onDownloadPdf={handleDownloadPdf}
       />
 
       {notification && <Notification message={notification} onClose={() => setNotification(null)} />}
 
-      <main className="p-6 overflow-x-auto">
+      <main className="p-6 overflow-x-auto" ref={contentRef}>
         <div className="flex gap-6 min-w-max">
           {COLUMNS.map((column) => (
             <div key={column.id} className="w-80 shrink-0">
